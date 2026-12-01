@@ -1,0 +1,2 @@
+method,total_params,trainable_params,gpu_mem_gb,total_min,best_epoch,best_val_macro_f1
+partial_ft_l2,11179077,11021573,0.48,15.4,25,0.9409
