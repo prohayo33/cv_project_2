@@ -1,0 +1,2 @@
+method,total_params,trainable_params,gpu_mem_gb,total_min,best_epoch,best_val_macro_f1,cfg_train_layers,cfg_batch_size,cfg_lr_head,cfg_lr_backbone,cfg_weight_decay,cfg_label_smoothing,cfg_head,cfg_dropout,cfg_pre_augs,cfg_epochs
+ls0.2_mlp_drop0.3,11309125,11151621,0.74,8.8,10,0.9431,"['layer2', 'layer3', 'layer4']",32,0.001,0.0001,0.0001,0.2,mlp,0.3,None,30

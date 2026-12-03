@@ -14,6 +14,7 @@ from sklearn.metrics import f1_score
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 from torchvision.models import ResNet18_Weights, resnet18
+from tqdm.auto import tqdm
 
 # =========================================================
 # 상수
@@ -199,7 +200,7 @@ def train_one_epoch(model, loader, optimizer, criterion, device):
     """Train 1 Epoch 학습, (평균 손실, 정확도) 반환"""
     set_train_mode(model)
     total_loss, correct, n = 0.0, 0, 0
-    for images, labels in loader:
+    for images, labels in tqdm(loader, desc='train', leave=False):
         images, labels = images.to(device), labels.to(device)
         optimizer.zero_grad()
         outputs = model(images)
@@ -214,28 +215,36 @@ def train_one_epoch(model, loader, optimizer, criterion, device):
 
 
 @torch.no_grad()
-def evaluate(model, loader, criterion, device):
-    """가중치 갱신 없이 평가, 손실·정확도·Macro F1·예측값 반환"""
+def evaluate(model, loader, criterion, device, extra_criterion=None):
+    """
+    가중치 갱신 없이 평가, 손실·정확도·Macro F1·예측값 반환
+    - extra_criterion: 다른 기준의 손실도 같이 계산하고 싶을 때 (예: Label Smoothing 손실)
+    """
     model.eval()
-    total_loss, n = 0.0, 0
+    total_loss, total_extra, n = 0.0, 0.0, 0
     all_preds, all_labels = [], []
-    for images, labels in loader:
+    for images, labels in tqdm(loader, desc="eval", leave=False):
         images, labels = images.to(device), labels.to(device)
         outputs = model(images)
         total_loss += criterion(outputs, labels).item() * len(labels)
+        if extra_criterion is not None:
+            total_extra += extra_criterion(outputs, labels).item() * len(labels)
         n += len(labels)
         all_preds.append(outputs.argmax(1).cpu())
         all_labels.append(labels.cpu())
 
     preds = torch.cat(all_preds).numpy()
     labels = torch.cat(all_labels).numpy()
-    return {
+    result = {
         "loss": total_loss / n,
         "acc": (preds == labels).mean(),
         "macro_f1": f1_score(labels, preds, average="macro"),
         "preds": preds,
         "labels": labels,
     }
+    if extra_criterion is not None:
+        result["loss_extra"] = total_extra / n
+    return result
 
 
 # =========================================================
@@ -317,15 +326,17 @@ def measure_epoch_time(cfg, meta, device, n_epochs=3):
     set_seed()
     loaders = make_loaders(meta, batch_size=cfg["batch_size"], pre_augs=cfg["pre_augs"])
     model, optimizer = build_model(cfg, device)
-    criterion = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"])
+    criterion = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"]) # 학습용
+    eval_criterion = nn.CrossEntropyLoss()   # 평가용
     torch.cuda.reset_peak_memory_stats()
 
     secs = []
-    for _ in range(n_epochs):
+    for i in range(n_epochs):
         start = time.perf_counter()
         train_one_epoch(model, loaders["train"], optimizer, criterion, device)
-        evaluate(model, loaders["val"], criterion, device)
+        evaluate(model, loaders["val"], eval_criterion, device)
         secs.append(time.perf_counter() - start)
+        print(f"    측정 {i + 1}/{n_epochs} Epoch: {secs[-1]:.1f}초")
 
     gpu_gb = torch.cuda.max_memory_allocated() / 1024**3
     del model, optimizer
@@ -349,7 +360,8 @@ def run_experiment(name, cfg, meta, result_dir, ckpt_dir, device, patience=None)
     set_seed()
     loaders = make_loaders(meta, batch_size=cfg["batch_size"], pre_augs=cfg["pre_augs"])
     model, optimizer = build_model(cfg, device)
-    criterion = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"])
+    criterion = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"]) # 학습용
+    eval_criterion = nn.CrossEntropyLoss() # 평가용 (항상 일반 손실)
     total_params, trainable_params = count_params(model)
     torch.cuda.reset_peak_memory_stats()
 
@@ -360,13 +372,15 @@ def run_experiment(name, cfg, meta, result_dir, ckpt_dir, device, patience=None)
     for epoch in range(1, cfg["epochs"] + 1):
         start = time.perf_counter()
         train_loss, train_acc = train_one_epoch(model, loaders["train"], optimizer, criterion, device)
-        val = evaluate(model, loaders["val"], criterion, device)
+        val = evaluate(model, loaders["val"], eval_criterion, device, extra_criterion=criterion)
         epoch_sec = time.perf_counter() - start
 
         history.append({
             "epoch": epoch,
             "train_loss": train_loss, "train_acc": train_acc,
-            "val_loss": val["loss"], "val_acc": val["acc"], "val_macro_f1": val["macro_f1"],
+            "val_loss": val["loss"],  # 일반 CE (모델끼리 비교용)
+            "val_loss_train_crit": val["loss_extra"],    # ← 학습 손실 기준 (모델 안 비교용)
+            "val_acc": val["acc"], "val_macro_f1": val["macro_f1"],
             "epoch_sec": epoch_sec,
         })
 
@@ -425,8 +439,14 @@ def build_comparison(methods, result_dir):
         reached = h[h["val_macro_f1"] >= 0.90]
         reach_090 = int(reached["epoch"].iloc[0]) if len(reached) > 0 else None
 
-        min_val_loss = h["val_loss"].min()
-        min_loss_epoch = int(h.loc[h["val_loss"].idxmin(), "epoch"])
+        # 과적합 판단용 Val 손실: 학습 손실과 같은 기준 (없으면 일반 Val 손실, Label Smoothing 0이면 둘이 같음)
+        if "val_loss_train_crit" in h.columns:
+            val_same = h["val_loss_train_crit"]
+        else:
+            val_same = h["val_loss"]
+
+        min_val_loss = val_same.min()
+        min_loss_epoch = int(h.loc[val_same.idxmin(), "epoch"])
 
         rows.append({
             "method": method,
@@ -446,7 +466,7 @@ def build_comparison(methods, result_dir):
             # 4) 과적합
             "train_val_gap": round(best_row["train_acc"] - best_row["val_acc"], 3),
             "min_val_loss_epoch": min_loss_epoch,
-            "val_loss_rise": round(h["val_loss"].iloc[-1] - min_val_loss, 3),
+            "val_loss_rise": round(val_same.iloc[-1] - min_val_loss, 3),
             # 5) 분류 성능
             "val_macro_f1": round(best_row["val_macro_f1"], 4),
             "val_acc": round(best_row["val_acc"], 4),
