@@ -265,6 +265,15 @@ BASELINE = {
     "epochs": 30,
 }
 
+# 04 노트북 8장 하이퍼파라미터 탐색 결과 (Val Macro F1 0.9545)
+TUNED = {
+    **BASELINE,
+    "label_smoothing": 0.2,
+    "head": "linear",
+    "dropout": 0.3,
+}
+TUNED_CKPT = Path("checkpoints") / "tuning" / "ls0.2_drop0.3_best.pt"
+
 
 def build_head(cfg, in_features=512):
     """분류기(fc) 생성: 1층 또는 2층, Dropout 선택"""

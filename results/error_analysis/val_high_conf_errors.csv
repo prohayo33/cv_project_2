@@ -1,0 +1,14 @@
+image_id,category,pred_name,confidence,subcategory,bg_type
+fashion_bfcadc4beb51a9ab3fc23d93,top,jacket,0.9170684,shirts,mixed
+fashion_ed3940a65d182f6b6da284bf,dress,jacket,0.90583664,prom_and_formal_dresses,mixed
+fashion_bdf6f06bd046b557016373d2,top,jacket,0.8931503,blouses,uniform_color
+fashion_1b2ba6d8ea8a09550df207bf,top,dress,0.8730613,blouses,white
+fashion_5fdf72bf56eedf34024cd9e7,dress,skirt,0.86632156,cocktail_dresses,white
+fashion_d89af7bb9b694c561208feb2,top,dress,0.8604488,shirts,uniform_color
+fashion_4b1350e49857ea6e67df85f1,top,skirt,0.83677095,long_sleeved_tops,white
+fashion_9c7c68da442c6581ced7f172,dress,top,0.8309006,prom_and_formal_dresses,mixed
+fashion_980e3d2cdb8520ac326c6031,top,jacket,0.81616443,long_sleeved_tops,white
+fashion_c6a4d44d16e215a52c1ca764,pants,skirt,0.8122153,skinny_pants,white
+fashion_7f1963ae604c66e7bf963d12,jacket,skirt,0.80696756,casual_jackets,white
+fashion_3ca1b0cc4e0c7834fb36fdae,top,skirt,0.80678385,shirts,white
+fashion_65093153befea9223f28ccd1,pants,skirt,0.80313665,wide-leg_and_palazzo_pants,white
