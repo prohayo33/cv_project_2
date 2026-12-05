@@ -10,11 +10,14 @@ import pandas as pd
 import torch
 import torch.nn as nn
 from PIL import Image, ImageOps
-from sklearn.metrics import f1_score
+from sklearn.metrics import confusion_matrix, f1_score, recall_score
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 from torchvision.models import ResNet18_Weights, resnet18
+import torch.nn.functional as F
 from tqdm.auto import tqdm
+
+
 
 # =========================================================
 # 상수
@@ -481,3 +484,140 @@ def build_comparison(methods, result_dir):
             "val_acc": round(best_row["val_acc"], 4),
         })
     return pd.DataFrame(rows).set_index("method")
+
+# =========================================================
+# 9. 평가·비교 (04 노트북 8장, 05 노트북 9장)
+# =========================================================
+@torch.no_grad()
+def predict_probs(cfg, weights_path, loader, device):
+    """저장된 모델로 이미지마다 클래스별 확률을 구함 → (이미지 수, 클래스 수)"""
+    model, _ = build_model(cfg, device)
+    model.load_state_dict(torch.load(weights_path, map_location=device))
+    model.eval()
+    all_probs = []
+    for images, _ in loader:
+        all_probs.append(torch.softmax(model(images.to(device)), dim=1).cpu())
+    del model
+    torch.cuda.empty_cache()
+    return torch.cat(all_probs).numpy()
+
+
+def compare_models(labels, preds_a, preds_b, n_boot=1000, seed=SEED):
+    """
+    같은 Val에서 모델 A와 B의 Macro F1 차이(B − A)를 짝지은 Bootstrap으로 확인
+    - 매번 같은 번호로 뽑아 두 모델의 F1을 동시에 계산하여 차이를 모음
+    - 차이의 95% 구간이 0을 포함하지 않으면 의미 있는 차이
+    """
+    rng = np.random.default_rng(seed)
+    n = len(labels)
+    diffs = []
+    for _ in range(n_boot):
+        picked = rng.integers(0, n, size=n)
+        f1_a = f1_score(labels[picked], preds_a[picked], average="macro")
+        f1_b = f1_score(labels[picked], preds_b[picked], average="macro")
+        diffs.append(f1_b - f1_a)
+    diffs = np.array(diffs)
+    low, high = np.percentile(diffs, [2.5, 97.5])
+    diff = f1_score(labels, preds_b, average="macro") - f1_score(labels, preds_a, average="macro")
+    return {
+        "diff": round(diff, 4),
+        "ci_low": round(low, 4),
+        "ci_high": round(high, 4),
+        "diff_std": round(diffs.std(), 4),
+        "meaningful": bool(low > 0 or high < 0),
+    }
+
+
+def judge(result):
+    """04 노트북 8-0-3 기준으로 차이를 세 단계로 판단"""
+    diff = result["diff"]
+    if result["meaningful"]:
+        return "확실한 향상" if diff > 0 else "확실한 하락"
+    if diff >= 0.005:
+        return "가능성 있는 향상"
+    if diff <= -0.005:
+        return "가능성 있는 하락"
+    return "차이 없음"
+
+
+def target_metrics(split_df, preds, class_names, subcategories=None, pairs=None):
+    """
+    개선 실험의 겨냥 지표 계산 (05 노트북 9-6)
+    - split_df: 평가 분할의 metadata (DataLoader와 같은 순서), preds: 예측 클래스 번호
+    - subcategories: Recall을 볼 하위분류 목록 / pairs: 장수를 볼 혼동 쌍 [("pants", "skirt"), ...]
+    """
+    labels = split_df["target_id"].values
+    correct = preds == labels
+    result = {}
+
+    for sub in subcategories or []:
+        mask = (split_df["subcategory"] == sub).values
+        result[f"recall_{sub}"] = round(correct[mask].mean(), 3)
+
+    cm = confusion_matrix(labels, preds, labels=range(len(class_names)))
+    for true_name, pred_name in pairs or []:
+        i, j = class_names.index(true_name), class_names.index(pred_name)
+        result[f"{true_name}→{pred_name}"] = int(cm[i, j])
+
+    result["total_errors"] = int((~correct).sum())
+    return result
+
+
+def ls_loss_floor(label_smoothing, n_classes=5):
+    """Label Smoothing 손실의 이론적 최소값 (정답 목표 확률을 그대로 예측할 때의 손실)"""
+    if label_smoothing == 0:
+        return 0.0
+    p_correct = 1 - label_smoothing + label_smoothing / n_classes
+    p_other = label_smoothing / n_classes
+    return -(p_correct * np.log(p_correct) + (n_classes - 1) * p_other * np.log(p_other))
+
+
+def overfit_summary(history):
+    """모델 안에서 같은 기준의 Train·Val 손실로 과적합 수치 계산 (04 노트북 8-4)"""
+    val_same = history["val_loss_train_crit"] if "val_loss_train_crit" in history.columns else history["val_loss"]
+    best_idx = history["val_macro_f1"].idxmax()
+    min_idx = val_same.idxmin()
+    return {
+        "val_macro_f1": round(history.loc[best_idx, "val_macro_f1"], 4),
+        "best_epoch": int(history.loc[best_idx, "epoch"]),
+        "loss_gap_at_best": round(val_same[best_idx] - history.loc[best_idx, "train_loss"], 3),
+        "val_loss_rise": round(val_same.iloc[-1] - val_same[min_idx], 3),
+        "last_epoch": int(history["epoch"].max()),
+        "acc_gap_at_best": round(history.loc[best_idx, "train_acc"] - history.loc[best_idx, "val_acc"], 3),
+    }
+
+
+# =========================================================
+# 10. Grad-CAM (05 노트북 9-2, 9-3)
+# =========================================================
+def gradcam_batch(model, images, target_ids):
+    """배치 이미지의 Grad-CAM (224 × 224, 이미지마다 합이 1이 되도록 정규화)"""
+    feats, grads = {}, {}
+    h1 = model.layer4.register_forward_hook(lambda m, i, o: feats.update(a=o))
+    h2 = model.layer4.register_full_backward_hook(lambda m, gi, go: grads.update(a=go[0]))
+
+    model.zero_grad()
+    scores = model(images)
+    scores.gather(1, target_ids.view(-1, 1)).sum().backward()
+    h1.remove()
+    h2.remove()
+
+    weights = grads["a"].mean(dim=(2, 3), keepdim=True)
+    cam = F.relu((weights * feats["a"]).sum(dim=1))
+    cam = F.interpolate(cam.unsqueeze(1), size=(224, 224), mode="bilinear", align_corners=False).squeeze(1)
+    cam = cam / (cam.sum(dim=(1, 2), keepdim=True) + 1e-8)
+    return cam.detach().cpu().numpy()
+
+
+def padding_mask(aspect_ratio, size=224):
+    """letterbox에서 패딩이 들어간 위치 (True = 패딩), ImageOps.pad처럼 가운데 정렬"""
+    mask = np.ones((size, size), dtype=bool)
+    if aspect_ratio < 1:
+        w = round(size * aspect_ratio)
+        left = (size - w) // 2
+        mask[:, left:left + w] = False
+    else:
+        h = round(size / aspect_ratio)
+        top = (size - h) // 2
+        mask[top:top + h, :] = False
+    return mask
