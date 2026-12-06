@@ -9,12 +9,12 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from PIL import Image, ImageOps
 from sklearn.metrics import confusion_matrix, f1_score, recall_score
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 from torchvision.models import ResNet18_Weights, resnet18
-import torch.nn.functional as F
 from tqdm.auto import tqdm
 
 
@@ -93,16 +93,72 @@ def letterbox(img, size=IMG_SIZE):
 
 
 def get_train_augs():
-    """Baseline 증강: 좌우 반전 (모든 실험 공통, 5-3). 실험별 추가 증강은 cfg의 pre_augs로 지정"""
+    """Baseline 증강: 좌우 반전 (모든 실험 공통, 5-3). 실험별 추가 증강은 cfg의 pre_augs(letterbox 앞), post_augs(텐서)로 지정"""
     return [transforms.RandomHorizontalFlip(p=0.5)]
 
 
-def build_transform(train: bool, pre_augs=None):
+class SuperpixelMean:
+    """
+    무늬 제거 증강: 이미지를 비슷한 색의 작은 영역(슈퍼픽셀)으로 나누고 영역마다 평균 색으로 칠함 (06 노트북 10-3)
+    - 무늬·질감은 사라지고 옷의 윤곽과 형태는 유지됨
+    - p: 적용 확률 / n_segments: 영역 개수 범위 (작을수록 강하게 지워짐)
+    - letterbox 앞(pre_augs)에 넣어 원본 이미지에 적용
+    """
+    def __init__(self, p=0.5, n_segments=(200, 400), compactness=10):
+        self.p = p
+        self.n_segments = n_segments
+        self.compactness = compactness
+
+    def __call__(self, img):
+        from skimage.color import label2rgb
+        from skimage.segmentation import slic
+
+        if random.random() >= self.p:
+            return img
+        n = random.randint(*self.n_segments)
+
+        small = img.copy()
+        small.thumbnail((192, 192))                          # 긴 변 192로 축소 (계산량 감소)
+        arr = np.array(small)
+        segments = slic(arr, n_segments=n, compactness=self.compactness, start_label=0, max_num_iter=5)
+        out = label2rgb(segments, arr, kind="avg", bg_label=-1)
+        return Image.fromarray(out.astype(np.uint8)).resize(img.size, Image.BICUBIC)   # 원래 크기로 복원
+
+    def __repr__(self):
+        return f"SuperpixelMean(p={self.p}, n_segments={self.n_segments})"
+
+
+class RandomAspectCrop:
+    """
+    약한 Crop 증강: 원본 비율을 유지한 채 가로·세로를 같은 비율로 조금만 잘라냄 (06 노트북 10-4)
+    - 일부만 보이는 크롭 이미지를 학습 때 미리 경험하도록 함
+    - p: 적용 확률 / scale: 남길 변의 비율 범위 (0.8이면 가로·세로 80%, 넓이 약 64%)
+    - letterbox 앞(pre_augs)에 넣어 원본 이미지에 적용 → 잘라낸 뒤 letterbox로 224×224
+    """
+    def __init__(self, p=0.5, scale=(0.8, 1.0)):
+        self.p = p
+        self.scale = scale
+
+    def __call__(self, img):
+        if random.random() >= self.p:
+            return img
+        s = random.uniform(*self.scale)
+        w, h = img.size
+        cw, ch = int(w * s), int(h * s)               # 같은 비율로 줄여 원본 종횡비 유지
+        left = random.randint(0, w - cw)
+        top = random.randint(0, h - ch)
+        return img.crop((left, top, left + cw, top + ch))
+
+    def __repr__(self):
+        return f"RandomAspectCrop(p={self.p}, scale={self.scale})"
+
+
+def build_transform(train: bool, pre_augs=None, post_augs=None):
     """
     전처리 파이프라인
-    RGB 변환 → (Train만: letterbox 앞 증강) → Letterbox → (Train만: 좌우 반전) → ToTensor → Normalize
-    - pre_augs: 이미지 전체의 평균으로 조정하는 색상 증강(대비·채도 등)이 패딩의 영향을 받지 않도록
-                letterbox 앞에 적용 (패딩 폭이 클래스마다 달라 클래스 단서가 생기는 것을 방지)
+    RGB 변환 → (Train만: pre_augs) → Letterbox → (Train만: 좌우 반전) → ToTensor → Normalize → (Train만: post_augs)
+    - pre_augs: 이미지 전체의 평균으로 조정하는 색상 증강(대비·채도 등)이 패딩의 영향을 받지 않도록 letterbox 앞에 적용
+    - post_augs: 텐서에 적용하는 증강 (예: Random Erasing)
     """
     steps = [to_rgb]
     if train and pre_augs:
@@ -114,6 +170,8 @@ def build_transform(train: bool, pre_augs=None):
         transforms.ToTensor(),
         transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
     ]
+    if train and post_augs:
+        steps += post_augs
     return transforms.Compose(steps)
 
 
@@ -161,7 +219,7 @@ def set_seed(seed=SEED):
     torch.backends.cudnn.benchmark = False       # 가장 빠른 연산 방식을 자동으로 고르지 않음
 
 
-def make_loaders(meta, batch_size=BATCH_SIZE, num_workers=NUM_WORKERS, seed=SEED, pre_augs=None):
+def make_loaders(meta, batch_size=BATCH_SIZE, num_workers=NUM_WORKERS, seed=SEED, pre_augs=None, post_augs=None):
     """
     분할별 Dataset과 DataLoader를 만들어 반환
     - Train: 증강 포함, 순서 섞음(Seed 고정)
@@ -170,7 +228,7 @@ def make_loaders(meta, batch_size=BATCH_SIZE, num_workers=NUM_WORKERS, seed=SEED
     datasets = {}
     for split in SPLITS:
         is_train = split == "train"
-        transform = build_transform(train=is_train, pre_augs=pre_augs)
+        transform = build_transform(train=is_train, pre_augs=pre_augs, post_augs=post_augs)
         datasets[split] = FashionDataset(meta[meta["split"] == split], transform)
 
     g = torch.Generator()
@@ -265,6 +323,7 @@ BASELINE = {
     "head": "linear",             # "linear": fc 1층 / "mlp": fc 2층
     "dropout": 0.0,
     "pre_augs": None,             # letterbox 앞 증강 (예: 색상 증강)
+    "post_augs": None,             # 텐서 증강 (예: Random Erasing)
     "epochs": 30,
 }
 
@@ -336,7 +395,7 @@ def count_params(model):
 def measure_epoch_time(cfg, meta, device, n_epochs=3):
     """학습 전에 n_epochs만 실행해 1 Epoch 평균 시간(학습 + 검증)과 GPU 메모리 측정"""
     set_seed()
-    loaders = make_loaders(meta, batch_size=cfg["batch_size"], pre_augs=cfg["pre_augs"])
+    loaders = make_loaders(meta, batch_size=cfg["batch_size"], pre_augs=cfg["pre_augs"], post_augs=cfg.get("post_augs"))
     model, optimizer = build_model(cfg, device)
     criterion = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"]) # 학습용
     eval_criterion = nn.CrossEntropyLoss()   # 평가용
@@ -364,13 +423,15 @@ def estimate_time(avg_epoch_sec, epochs, n_runs=1, buffer=0.1):
           f" → 여유 {buffer:.0%} 포함 약 {total_sec / 60:.0f}분")
 
 
-def run_experiment(name, cfg, meta, result_dir, ckpt_dir, device, patience=None):
+def run_experiment(name, cfg, meta, result_dir, ckpt_dir, device, patience=None, seed=SEED):
     """
     cfg 설정으로 학습하고 학습 기록·요약·최고 모델 저장
     - patience가 숫자면 Val Macro F1이 그만큼 연속 개선되지 않을 때 중단 (None이면 끝까지)
+    - seed: 기본은 SEED(42). 같은 설정을 다른 Seed로 반복할 때만 바꿈 (07 노트북 11-1)
     """
-    set_seed()
-    loaders = make_loaders(meta, batch_size=cfg["batch_size"], pre_augs=cfg["pre_augs"])
+    set_seed(seed)
+    loaders = make_loaders(meta, batch_size=cfg["batch_size"], pre_augs=cfg["pre_augs"],
+                           post_augs=cfg.get("post_augs"), seed=seed)
     model, optimizer = build_model(cfg, device)
     criterion = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"]) # 학습용
     eval_criterion = nn.CrossEntropyLoss() # 평가용 (항상 일반 손실)
@@ -419,6 +480,7 @@ def run_experiment(name, cfg, meta, result_dir, ckpt_dir, device, patience=None)
 
     summary = {
         "method": name,
+        "seed": seed,
         "total_params": total_params,
         "trainable_params": trainable_params,
         "gpu_mem_gb": round(gpu_gb, 2),
@@ -428,7 +490,7 @@ def run_experiment(name, cfg, meta, result_dir, ckpt_dir, device, patience=None)
     }
     # 어떤 설정으로 학습했는지도 함께 기록 (pre_augs는 이름만)
     for key, value in cfg.items():
-        summary[f"cfg_{key}"] = str(value) if key == "pre_augs" else value
+        summary[f"cfg_{key}"] = str(value) if key in ("pre_augs", "post_augs") else value
     pd.DataFrame([summary]).to_csv(result_dir / f"{name}_summary.csv", index=False)
 
     print(f"[완료] {name}: best Val Macro F1 {best_f1:.4f} (Epoch {best_epoch})"

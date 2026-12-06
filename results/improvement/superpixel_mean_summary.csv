@@ -1,0 +1,2 @@
+method,total_params,trainable_params,gpu_mem_gb,total_min,best_epoch,best_val_macro_f1,cfg_train_layers,cfg_batch_size,cfg_lr_head,cfg_lr_backbone,cfg_weight_decay,cfg_label_smoothing,cfg_head,cfg_dropout,cfg_pre_augs,cfg_epochs
+superpixel_mean,11179077,11021573,0.8,34.5,10,0.9409,"['layer2', 'layer3', 'layer4']",32,0.001,0.0001,0.0001,0.2,linear,0.3,"[SuperpixelMean(p=0.5, n_segments=(200, 400))]",30
