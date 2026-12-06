@@ -36,8 +36,8 @@ ResNet18을 처음부터 학습(Scratch)한 경우와 ImageNet 사전학습 가�
 - 세로로 긴 이미지가 97.1% (종횡비 중앙값 0.57) → 종횡비를 유지하는 Resize + Padding 채택
 - 하위분류 31개는 최대 / 최소 약 9.8배로 불균형
 
-![클래스 분포](docs/figures/eda_class_distribution.png)
-![종횡비 분포](docs/figures/eda_aspect_ratio.png)
+![클래스 분포](figures/eda_class_distribution.png)
+![종횡비 분포](figures/eda_aspect_ratio.png)
 
 ## 2. 전처리 (02_preprocessing_dataset)
 
@@ -53,7 +53,13 @@ ResNet18을 처음부터 학습(Scratch)한 경우와 ImageNet 사전학습 가�
 - Crop 계열 증강은 같은 이유로 baseline에서 제외 (10장에서 실험으로 확인)
 - 패딩 규칙은 Train으로 정하고, 적용은 이미지 한 장의 테두리만 보므로 데이터 누수 없음
 
-![전처리 예시](docs/figures/preprocessing_letterbox.png)
+![고른 배경 판단 기준](figures/preprocessing_border_uniformity.png)
+
+좌우 테두리 픽셀 중 대표 색(중앙값)과 비슷한 픽셀의 비율 분포. 뚜렷한 경계가 없어 70%(점선)를 기준으로 정했으며, 기준 전후(60 ~ 70%, 70 ~ 80%) 이미지를 직접 확인한 결과 차이가 없어 기준값에 따른 영향이 작다고 판단함.
+
+![전처리 예시](figures/preprocessing_letterbox.png)
+
+종횡비별 Letterbox 결과 (왼쪽: 원본, 오른쪽: Val·Test용 eval 전처리와 Train용 전처리 2회). 어두운 고른 배경은 배경색으로(첫째 줄), 흰 배경은 흰색으로(둘째 줄) 패딩되며, 정사각형에 가까운 이미지는 패딩이 거의 없음(셋째 줄). 모든 경우에 의류의 길이·밑단이 잘리지 않음.
 
 ## 3. 기준 비교: Scratch vs Transfer Learning (03_baseline_comparison)
 
@@ -77,8 +83,8 @@ ResNet18을 처음부터 학습(Scratch)한 경우와 ImageNet 사전학습 가�
 
 **baseline 선정**: 상위 세 학습 범위의 성능 차이는 흔들림 안(8장 Bootstrap으로 확인)이라, 성능 순위가 아닌 과적합·학습 시간·메모리로 layer2 ~ 4를 선정 (Full FT 대비 Epoch당 약 2.4초 빠르고 메모리 약 45% 적음, layer3 ~ 4 대비 Val 손실 증가가 약 절반)
 
-![방법별 학습곡선](docs/figures/baseline_learning_curves.png)
-![방법별 혼동행렬](docs/figures/baseline_confusion_matrix.png)
+![방법별 학습곡선](figures/baseline_learning_curves.png)
+![방법별 혼동행렬](figures/baseline_confusion_matrix.png)
 
 ## 4. 하이퍼파라미터 탐색 (04_hyperparameter_tuning)
 
@@ -110,7 +116,7 @@ ResNet18을 처음부터 학습(Scratch)한 경우와 ImageNet 사전학습 가�
 
 **누적 향상 (Val)**: 0.9409 → 0.9545 (+0.0136, 95% 구간 +0.0038 ~ +0.0232, 확실한 향상)
 
-![Label Smoothing별 학습곡선](docs/figures/tuning_label_smoothing_curves.png)
+![Label Smoothing별 학습곡선](figures/tuning_label_smoothing_curves.png)
 
 ## 5. 오류 분석 (05_error_analysis)
 
@@ -125,7 +131,7 @@ ResNet18을 처음부터 학습(Scratch)한 경우와 ImageNet 사전학습 가�
 - 모델은 패딩보다 의류 영역을 주로 근거로 사용 (열지도 중 패딩 비율 ÷ 패딩 면적 0.37 ~ 0.52, 틀린 예측이 오히려 패딩을 덜 봄) → 패딩 폭을 단서로 쓴다는 가설 기각
 - 통바지는 맞힌 경우에도 다리가 갈라지는 부위를 보며, 틀린 이미지는 그 부위에 갈라짐이 잘 보이지 않음 (검은 원단이 겹침, 크롭, 흰 옷 + 흰 배경)
 
-![Grad-CAM: pants → skirt 오분류](docs/figures/gradcam_pants_to_skirt.png)
+![Grad-CAM: pants → skirt 오분류](figures/gradcam_pants_to_skirt.png)
 
 **VLM 분석: 오분류 78장 vs 정답 156장**
 - 정답 라벨·모델 예측을 숨기고 이미지만 제공하여 정해진 항목(크롭 여부, 방향, 여러 옷, 색, 무늬 등)으로 설명하게 한 뒤, 항목별 비율을 Fisher 정확 검정으로 비교
@@ -142,7 +148,7 @@ ResNet18을 처음부터 학습(Scratch)한 경우와 ImageNet 사전학습 가�
 
 **확신도**: 확신도 0.7 이하 구간이 전체의 17%이지만 오분류의 76%를 차지 → 확신도 기반 검수의 근거
 
-![확신도 분포](docs/figures/error_confidence_distribution.png)
+![확신도 분포](figures/error_confidence_distribution.png)
 
 ## 6. 개선 실험 (06_improvement_experiments)
 
@@ -160,7 +166,7 @@ ResNet18을 처음부터 학습(Scratch)한 경우와 ImageNet 사전학습 가�
 - 크롭: 과적합은 줄었으나 길이·밑단 정보도 줄어 성능 하락 (2장에서 Crop 증강을 제외한 판단과 일치)
 - → 남은 오류는 학습 데이터·증강을 바꾸는 방식으로는 개선되지 않으며, 서비스 단계에서 처리하는 것이 적절
 
-![무늬 제거 증강 예시](docs/figures/augment_superpixel.png)
+![무늬 제거 증강 예시](figures/augment_superpixel.png)
 
 ## 7. 최종 모델 선정과 Test 평가 (07_final_test)
 
@@ -193,9 +199,9 @@ ResNet18을 처음부터 학습(Scratch)한 경우와 ImageNet 사전학습 가�
 - 최종 모델은 Val 대비 0.011 하락 (Seed 42의 Val 점수가 평균보다 높았고 Val로 선택했기 때문, 사전에 예상) → 현실적인 성능은 Macro F1 약 0.94
 - Val 오류 분석과 같은 패턴이 Test에서도 확인됨: top ↔ jacket이 가장 많은 혼동, pants → skirt는 Val(13 → 13)과 Test(14 → 14) 모두 줄지 않음
 
-![Test 혼동행렬](docs/figures/test_confusion_matrix.png)
-![Test 오류 장수 비교](docs/figures/test_error_counts.png)
-![Test 혼동 쌍별 오류](docs/figures/test_confusion_pairs.png)
+![Test 혼동행렬](figures/test_confusion_matrix.png)
+![Test 오류 장수 비교](figures/test_error_counts.png)
+![Test 혼동 쌍별 오류](figures/test_confusion_pairs.png)
 
 ---
 
@@ -214,7 +220,7 @@ cv_project/
 ├── 07_final_test.ipynb               # Seed 반복, 앙상블, 최종 모델 확정, Test 평가
 ├── results/                          # 학습 기록·요약·분석 결과 (CSV, 그림)
 ├── checkpoints/                      # 학습된 가중치 (Git 제외)
-└── docs/figures/                     # README 그림
+└── figures/                     # README 그림
 ```
 
 ## 실행 환경과 실행 방법
