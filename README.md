@@ -98,7 +98,7 @@ uv sync
 | 전처리 설계 | 패딩 방식 3가지 비교 후 이미지별 배경색 Letterbox 채택, 측정 방법 오류(테두리 평균)를 찾아 픽셀 비율 기준으로 수정 | `02_preprocessing_dataset.ipynb`, `fashion_utils.py` |
 | 학습 파이프라인 | CSV 기반 Dataset, 고정 층 BatchNorm 평가 모드 유지, 실험마다 Seed 고정 후 DataLoader 재생성(섞는 순서가 실험 간 이어지던 문제 수정), 공통 모듈화 | `fashion_utils.py` |
 | 학습 전략 비교 | Scratch, Feature Extraction, Partial(layer4 / layer3 ~ 4 / layer2 ~ 4), Full FT 비교, 학습 전 Epoch 시간 측정으로 예상 시간 계산 | `03_baseline_comparison.ipynb` |
-| 비교 기준 수립 | 근거 없던 기준(0.002)을 Bootstrap·짝지은 Bootstrap으로 다시 정함 | `04_hyperparameter_tuning.ipynb` 8-0 |
+| 비교 기준 수립 | Bootstrap·짝지은 Bootstrap으로 기준을 정함 | `04_hyperparameter_tuning.ipynb` 8-0 |
 | 하이퍼파라미터 탐색 | Early Stopping(시뮬레이션), Batch Size, 학습률, Label Smoothing, weight decay, 분류기 구조·Dropout, 색상 증강을 한 번에 하나씩 비교. Label Smoothing 모델의 과적합을 같은 기준 손실로 다시 기록하여 판단 | `04_hyperparameter_tuning.ipynb` |
 | 오류 분석 | 하위분류별 오분류 방향, 특징 유사도로 헷갈리는 하위분류 추정, Grad-CAM 패딩 주목 비율 계산, VLM으로 오분류·정답 그룹 비교, 라벨 확인 | `05_error_analysis.ipynb`, `results/error_analysis/` |
 | 개선 실험 | 재표집, Random Erasing, 무늬 제거(슈퍼픽셀 평균색) 증강 구현, 비율 유지 Crop 구현 및 검증 | `06_improvement_experiments.ipynb`, `fashion_utils.py` |
@@ -211,6 +211,12 @@ Fine-tuning은 1 ~ 2 Epoch에 Val Macro F1 0.90에 도달하는 반면 Scratch�
 
 baseline은 Train 손실이 0 근처로 내려가는데 Val 손실은 2 Epoch 이후 크게 오르내림. Label Smoothing 모델은 Train 손실이 이론적 최소값(점선) 근처에서 멈추고 Val 손실이 평평하게 유지됨.
 
+#### 분류기 구조·Dropout에 따른 Train / Validation 손실
+ 
+![Head and Dropout Curves](figures/tuning_head_dropout_curves.png)
+ 
+분류기를 2층으로 늘리면 Dropout 유무와 관계없이 Val Macro F1이 확실히 하락(약 −0.011)하여 제외함. 1층 + Dropout 0.3은 Seed 42에서 손실 격차(0.079 → 0.070)와 정확도 격차(0.050 → 0.044)가 약간 줄었으나, Seed 3개 반복에서는 성능(평균 +0.0012)·과적합(정확도 격차 0.048 vs 0.049) 모두 차이가 확인되지 않음. 손해가 없어 최종 모델에 유지함.
+
 #### 최종 모델 평가 (Test)
 
 ![Confusion Matrix](figures/test_confusion_matrix.png)
@@ -224,6 +230,16 @@ baseline은 Train 손실이 0 근처로 내려가는데 Val 손실은 2 Epoch �
 ![Error Examples](figures/gradcam_pants_to_skirt.png)
 
 통바지를 스커트로 틀린 사례. 맞힌 통바지도 다리가 갈라지는 부위를 근거로 보지만, 틀린 이미지는 검은 원단이 겹치거나 크롭되어 그 부위의 갈라짐이 보이지 않음. VLM 분석에서도 오분류 이미지에 "판단 특징이 보이지 않음"이 38%(정답 13%)로 유의하게 많아, 모델 개선보다 확신도 기반 검수로 처리하는 가설을 세움.
+
+#### VLM 판단에 따른 오분류 구분
+ 
+![VLM이 정답으로 판단한 오분류](figures/errors_vlm_right.png)
+ 
+VLM이 정답 라벨로 판단한 오분류 46장. pants → skirt(13장 중 10장), jacket → top(12장 중 9장)이 주로 속하며, 이미지에 판단할 정보가 있어 모델 개선의 대상으로 삼음.
+ 
+![VLM도 모델처럼 판단한 오분류](figures/errors_vlm_same_as_model.png)
+ 
+VLM도 우리 모델과 같은 클래스로 판단한 오분류 25장. dress → top(6장 중 5장), top → dress(12장 중 7장)가 주로 속하며, 원피스 윗부분만 보이는 사진·길이가 긴 상의처럼 사람이 봐도 애매한 경우라 서비스 단계의 검수 대상으로 분류함.
 
 #### 확신도 분포
 
