@@ -1,0 +1,8 @@
+streamlit>=1.50
+plotly>=5.24
+pandas>=2.0
+numpy>=1.26
+pillow>=10.0
+# 실제 모델로 POC를 돌릴 때 (없으면 데모 모드)
+torch>=2.1
+torchvision>=0.16

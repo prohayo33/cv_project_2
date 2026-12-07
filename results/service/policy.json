@@ -1,0 +1,7 @@
+{
+  "temperature": 0.521,
+  "t_auto": 0.96,
+  "t_review": 0.7,
+  "ood_threshold": 0.8440476655960083,
+  "ood_keep_rate_val": 0.99
+}

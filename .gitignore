@@ -13,6 +13,7 @@ wheels/
 
 fashion_dataset/
 fashion_dataset.zip
+ood_data/
 
 # 학습된 모델 가중치 (파일 하나에 약 45MB, 실험마다 생성)
 checkpoints/

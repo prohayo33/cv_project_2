@@ -1,0 +1,124 @@
+[
+ {
+  "id": "4382362412",
+  "name": "[샘플] shirts",
+  "price": 29000,
+  "stock": 100,
+  "desc": "",
+  "created": "2026-12-07 14:48",
+  "thumb": "data:image/jpeg;base64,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",
+  "ai": {
+   "decision": "recommend",
+   "probs": [
+    0.033,
+    0.01503,
+    0.00846,
+    0.00666,
+    0.93685
+   ],
+   "probs_raw": [
+    0.12039,
+    0.07991,
+    0.05925,
+    0.05229,
+    0.68815
+   ],
+   "sim": 0.933,
+   "conf": 0.93685,
+   "top1": "top",
+   "top2": "dress",
+   "mode": "model",
+   "reason": "보정 확신도 93.7% (70% ~ 96%)"
+  },
+  "category": "top",
+  "source": "AI 추천 선택",
+  "review": "-",
+  "status": "판매중",
+  "true_label": "dress",
+  "history": [
+   "2026-12-07 14:48 등록 · AI recommend · 카테고리 상의 (AI 추천 선택)"
+  ]
+ },
+ {
+  "id": "4382589192",
+  "name": "[샘플] blouses",
+  "price": 29000,
+  "stock": 100,
+  "desc": "",
+  "created": "2026-12-07 14:45",
+  "thumb": "data:image/jpeg;base64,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",
+  "ai": {
+   "decision": "review",
+   "probs": [
+    0.03731,
+    0.68401,
+    0.00938,
+    0.04229,
+    0.22702
+   ],
+   "probs_raw": [
+    0.10343,
+    0.47078,
+    0.05037,
+    0.11041,
+    0.26501
+   ],
+   "sim": 0.8764,
+   "conf": 0.68401,
+   "top1": "jacket",
+   "top2": "top",
+   "mode": "model",
+   "reason": "보정 확신도 68.4% < 70%"
+  },
+  "category": "pants",
+  "source": "셀러 직접 선택",
+  "review": "반려",
+  "status": "판매 중지",
+  "true_label": "top",
+  "history": [
+   "2026-12-07 14:45 등록 · AI review · 카테고리 바지 (셀러 직접 선택)",
+   "2026-12-07 14:46 운영자 검수 반려 · 판매 중지"
+  ]
+ },
+ {
+  "id": "4382677329",
+  "name": "운동화",
+  "price": 29000,
+  "stock": 100,
+  "desc": "",
+  "created": "2026-12-07 14:36",
+  "thumb": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCABIAEgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD5UooooAKKKKACiiigAooooAKKKKACilpKACirtjpd7fsotLaSUnptFd3ovwp1O9g829k+xjGcOtAHnMaNI4RFLMegHet2z8Katc27SraSgDkAr1r1fTvhzZ2EcbpIkt2v3cdWNeg+H7u2aFbO6RbeaMbSWHWgD5LmjaGV45AQ6nBB7GiON5XCxqWY9hXufj34M3bXMupaRcLcrMS5RBnBNYvgf4caja6ot1qcLIiZHlsOtAHk80EkD7ZkZG64YYor0/4u+GpLRV1IRlYshOlFAEelfC6WbT1vLi42jdjbiumsfA2lxKElgSRh3x1rB+GvxHGnR/2drmJbZiW86Q5Ir1C21+yuhv0mGO6hPO/OKAMNdOksxGmj6Z5Xknc0ijtXQvcXF2NOMtwTGG/fL6D3q1a+LrCw+XUESAHhu+apXXiDww12JbfUF2yH5owOFoA7zxmun2mh6b/Z9iiXEy/u516k+tctf6R9ptYJgMXSr857saG8SeHWWIT6z5iJ/q0I4j+lXYvGXhqHGy+WU+4oAk0MX9rAd102B0jq9NLLI370bjWdf+NdGaIfYWSSTHasWfxchbG0K56CgDC+O/8AyIIyeftC8UVj/E+6u9X8LbLmIQwiUMGB60UAeCVctdTvrRNltdTRJ6K2Kp0UAdRYeMLq3hRLiFLrac5lOSavJ472O7DSbT5vbpXE0UAd2fiCdoH9kWfHeof+E7fdkaZaj6VxVFAHXP42uC+5LSFPpS3Xji7nx+4jVgMZBrkKKANK91rULxSk93K0ZOdhbgUVm0UAFFFFABRRRQAUUUUAFFFFABRRRQB//9k=",
+  "ai": {
+   "decision": "ood",
+   "probs": [
+    0.04981,
+    0.00343,
+    0.00746,
+    0.90613,
+    0.03318
+   ],
+   "probs_raw": [
+    0.14363,
+    0.03563,
+    0.05341,
+    0.6511,
+    0.11623
+   ],
+   "sim": 0.7902,
+   "conf": 0.90613,
+   "top1": "skirt",
+   "top2": "dress",
+   "mode": "model",
+   "reason": "학습한 의류와의 유사도 0.790 < 기준 0.844"
+  },
+  "category": "dress",
+  "source": "셀러 직접 선택",
+  "review": "반려",
+  "status": "판매 중지",
+  "true_label": "shoes",
+  "history": [
+   "2026-12-07 14:36 등록 · AI ood · 카테고리 원피스 (셀러 직접 선택)",
+   "2026-12-07 14:36 운영자 검수 반려 · 판매 중지"
+  ]
+ }
+]
